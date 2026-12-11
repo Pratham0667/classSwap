@@ -1,3 +1,4 @@
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -40,9 +41,11 @@ def create_absences(
         raise HTTPException(status_code=422, detail=str(error)) from error
     except AbsenceConflict as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+
     if faculty.role == "hod":
         for absence in absences:
             auto_request_for_hod_absence(session, absence)
+
     return [AbsenceRead.model_validate(absence) for absence in absences]
 
 
@@ -55,9 +58,19 @@ def read_suggestions(
     try:
         absence = get_absence(session, absence_id)
         owner = session.get(User, absence.faculty_id)
+
         if not can_access_absence(current_user, absence, owner):
             raise AbsenceNotFound("Absence not found.")
+
         suggestions = suggest_candidates(session, absence_id)
+
     except AbsenceNotFound as error:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
-    return [SuggestionRead.model_validate(suggestion.__dict__) for suggestion in suggestions]
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(error),
+        ) from error
+
+    return [
+        SuggestionRead.model_validate(suggestion.__dict__)
+        for suggestion in suggestions
+    ]
