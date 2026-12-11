@@ -21,13 +21,13 @@ jobs:
       - name: Install hash-locked dependencies
         run: python -m pip install --require-hashes -r requirements-dev.txt
       - name: Run tests
-        run: python -m pytest -q
+        run: python -m pytest backend/tests -q
       - name: Lint
-        run: python -m ruff check app scripts migrations tests data
+        run: python -m ruff check backend/app backend/scripts backend/migrations backend/tests data
       - name: Type check
-        run: python -m mypy app scripts
+        run: python -m mypy backend/app backend/scripts
       - name: Bandit
-        run: python -m bandit -q -r app scripts migrations data --severity-level high
+        run: python -m bandit -q -r backend/app backend/scripts backend/migrations data --severity-level high
       - name: pip-audit
         run: |
           python -m pip_audit -r requirements.txt
@@ -38,7 +38,7 @@ jobs:
           docker run --rm -v "$PWD:/src" \
             semgrep/semgrep:1.186.0@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1 \
             semgrep scan --config p/python --config p/fastapi --config p/security-audit \
-            --config /src/.semgrep/jinja.yml --error /src/app
+            --config /src/.semgrep/jinja.yml --error /src/backend/app /src/frontend
       - name: Gitleaks
         run: |
           docker run --rm -v "$PWD:/path" -w /path \

@@ -22,4 +22,4 @@ USER 10001:10001
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
     CMD ["python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8000/health', timeout=2)"]
-CMD ["sh", "-c", "if [ \"${ENV:-development}\" != \"production\" ]; then alembic upgrade head || exit $?; fi; exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-server-header --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-127.0.0.1}\""]
+CMD ["sh", "-c", "if [ \"${ENV:-development}\" != \"production\" ]; then alembic upgrade head || exit $?; fi; exec uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --no-server-header --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-127.0.0.1}\""]

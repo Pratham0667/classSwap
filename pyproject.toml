@@ -6,4 +6,4 @@ target-version = "py314"
 select = ["E4", "E7", "E9", "F"]
 
 [tool.ruff.lint.per-file-ignores]
-"scripts/seed.py" = ["E402"]
+"backend/scripts/seed.py" = ["E402"]

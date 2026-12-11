@@ -10,7 +10,7 @@ venv
 *.sqlite3
 .coverage
 htmlcov
-tests
+backend/tests
 seed
 data
 requirements.in
