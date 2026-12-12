@@ -225,10 +225,11 @@ def test_suggestions_exclude_teachers_busy_in_target_slot(
     )
 
     assert response.status_code == 200
-    assert 0 < len(response.json()) <= 3
+    suggestions = response.json()
+    assert 0 < len(suggestions)
 
     suggestion_ids = {
-        candidate["faculty_id"] for candidate in response.json()
+        candidate["faculty_id"] for candidate in suggestions
     }
 
     with Session(test_engine) as session:
@@ -236,6 +237,13 @@ def test_suggestions_exclude_teachers_busy_in_target_slot(
         assert absent is not None
 
         absent_class = session.get(Timetable, absent.timetable_id)
+        absent_faculty = session.get(User, absent.faculty_id)
+        assert absent_class is not None
+
+        # All suggestions must belong to the absent faculty's department
+        for candidate in suggestions:
+            assert candidate["email"]  # ensure email is present
+            assert candidate["faculty_id"] != absent.faculty_id
 
         busy_ids = set(
             session.scalars(

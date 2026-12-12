@@ -1,10 +1,13 @@
 
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from backend.app.core.authorization import can_access_absence
 from backend.app.core.csrf import require_csrf
-from backend.app.core.dependencies import get_current_user
+from backend.app.config import settings
+from backend.app.core.dependencies import get_current_user, require_record_writer
 from backend.app.database import get_db
 from backend.app.models import User
 from backend.app.schemas.absence import AbsenceCreate, AbsenceRead
@@ -20,13 +23,25 @@ from backend.app.services.suggestion import suggest_candidates
 from backend.app.services.substitution import auto_request_for_hod_absence
 
 
-router = APIRouter(dependencies=[Depends(require_csrf)])
+router = APIRouter(dependencies=[Depends(require_csrf)], tags=["Absences"])
+
+
+@router.get("/absences/context")
+def read_absence_context(
+    current_user: User = Depends(get_current_user),
+) -> dict[str, object]:
+    eligible = current_user.teaches and current_user.role in {"faculty", "hod", "super_admin"}
+    return {
+        "eligible": eligible,
+        "max_period": settings.max_period,
+        "today": date.today().isoformat(),
+    }
 
 
 @router.post("/absences", response_model=list[AbsenceRead])
 def create_absences(
     payload: AbsenceCreate,
-    faculty: User = Depends(get_current_user),
+    faculty: User = Depends(require_record_writer),
     session: Session = Depends(get_db),
 ) -> list[AbsenceRead]:
     try:

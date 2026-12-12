@@ -1,10 +1,28 @@
 import hmac
+import secrets
 from urllib.parse import urlsplit
 
-from fastapi import HTTPException, Request, status
+from fastapi import HTTPException, Request, Response, status
+
+from backend.app.config import settings
 
 
 CSRF_COOKIE_NAME = "__Host-classswap_csrf"
+CSRF_MAX_AGE_SECONDS = 8 * 60 * 60
+
+
+def attach_csrf_cookie(response: Response, token: str | None = None) -> str:
+    value = token or secrets.token_urlsafe(32)
+    response.set_cookie(
+        key=CSRF_COOKIE_NAME,
+        value=value,
+        httponly=False,
+        secure=settings.cookie_secure,
+        samesite="strict",
+        max_age=CSRF_MAX_AGE_SECONDS,
+        path="/",
+    )
+    return value
 
 
 def _same_origin(candidate: str, request: Request) -> bool:

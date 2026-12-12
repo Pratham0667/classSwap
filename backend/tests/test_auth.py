@@ -260,7 +260,7 @@ def test_logout_invalidates_previously_issued_token(auth_client: TestClient) -> 
     assert auth_client.get("/me").status_code == 401
 
 
-def test_browser_logout_redirects_to_login(auth_client: TestClient) -> None:
+def test_api_logout_returns_no_content_and_clears_session(auth_client: TestClient) -> None:
     auth_client.cookies.clear()
     configure_csrf_client(auth_client)
     login = auth_client.post(
@@ -270,14 +270,10 @@ def test_browser_logout_redirects_to_login(auth_client: TestClient) -> None:
     assert login.status_code == 200
     assert auth_client.cookies.get(settings.auth_cookie_name)
 
-    logout_response = auth_client.post(
-        "/auth/logout",
-        headers={"Accept": "text/html"},
-        follow_redirects=False,
-    )
+    logout_response = auth_client.post("/auth/logout")
 
-    assert logout_response.status_code == 303
-    assert logout_response.headers["location"] == "/login"
+    assert logout_response.status_code == 204
+    assert "location" not in logout_response.headers
     assert auth_client.cookies.get(settings.auth_cookie_name) is None
     assert auth_client.get("/me").status_code == 401
 

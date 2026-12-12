@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     fairness_weight: float = 0.20
     same_semester_weight: float = 0.12
     same_department_weight: float = 0.08
+    substitution_timeout_minutes: int = 60
 
     @model_validator(mode="before")
     @classmethod
@@ -85,6 +86,7 @@ class Settings(BaseSettings):
             "FAIRNESS_WEIGHT": "fairness_weight",
             "SAME_SEMESTER_WEIGHT": "same_semester_weight",
             "SAME_DEPARTMENT_WEIGHT": "same_department_weight",
+            "SUBSTITUTION_TIMEOUT_MINUTES": "substitution_timeout_minutes",
         }
 
         for uppercase, lowercase in aliases.items():

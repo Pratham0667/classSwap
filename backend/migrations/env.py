@@ -1,8 +1,9 @@
+
 from logging.config import fileConfig
 import os
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import create_engine, pool
 from dotenv import dotenv_values
 
 from backend.app.config import settings
@@ -11,12 +12,28 @@ import backend.app.models  # noqa: F401
 
 
 config = context.config
+
 migration_database_url = (
     os.getenv("MIGRATION_DATABASE_URL")
     or dotenv_values(".env").get("MIGRATION_DATABASE_URL")
     or settings.database_url
 )
-config.set_main_option("sqlalchemy.url", migration_database_url.replace("%", "%%"))
+
+# Ensure Alembic uses the psycopg 3 driver.
+if migration_database_url.startswith("postgresql://"):
+    migration_database_url = migration_database_url.replace(
+        "postgresql://", "postgresql+psycopg://", 1
+    )
+elif migration_database_url.startswith("postgres://"):
+    migration_database_url = migration_database_url.replace(
+        "postgres://", "postgresql+psycopg://", 1
+    )
+
+config.set_main_option(
+    "sqlalchemy.url",
+    migration_database_url.replace("%", "%%"),
+)
+
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
@@ -31,20 +48,28 @@ def run_migrations_offline() -> None:
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
     )
+
     with context.begin_transaction():
         context.run_migrations()
 
 
 def run_migrations_online() -> None:
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
+    connectable = create_engine(
+        migration_database_url,
         poolclass=pool.NullPool,
     )
+
     with connectable.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+            compare_type=True,
+        )
+
         with context.begin_transaction():
             context.run_migrations()
+
+    connectable.dispose()
 
 
 if context.is_offline_mode():

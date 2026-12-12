@@ -50,3 +50,24 @@ class FreeRoomRead(BaseModel):
     name: str
     type: str
     capacity: int
+
+
+class ExpireOverdueResult(BaseModel):
+    substitution_id: int
+    absence_id: int
+    next_request_id: int | None
+    escalated_to: str | None
+
+
+class ExpireOverdueRead(BaseModel):
+    results: list[ExpireOverdueResult]
+
+
+class EscalatedAbsenceRead(BaseModel):
+    absence_id: int
+    absent_faculty: str
+    department: str
+    date: date
+    period_no: int
+    escalated_to: str
+    escalated_position: str

@@ -1,0 +1,5 @@
+﻿room_id,room_name,room_type,department_id,capacity
+R-CSD-01,CSD-CLASS-01,class,D01,40
+R-CSD-LAB-01,CSD-LAB-01,lab,D01,30
+R-AIML-01,AIML-CLASS-01,class,D02,40
+R-AIML-LAB-01,AIML-LAB-01,lab,D02,30

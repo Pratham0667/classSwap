@@ -1,5 +1,3 @@
-import re
-from pathlib import Path
 
 from cryptography.fernet import Fernet
 from fastapi import FastAPI
@@ -13,54 +11,66 @@ from backend.app.main import api_docs_urls, app
 def _production_settings(**overrides: str | bool) -> Settings:
     config: dict[str, object] = {
         "_env_file": None,
-        "ENV": "production",
-        "DEBUG": False,
-        "JWT_SECRET_KEY": "sufficiently-long-random-production-key-value",
-        "COOKIE_SECURE": True,
-        "APP_BASE_URL": "https://classswap.example",
-        "SMTP_HOST": "smtp.example",
-        "TOTP_ENCRYPTION_KEY": Fernet.generate_key().decode("ascii"),
-        "ALLOWED_HOSTS": "classswap.example",
-        "DATABASE_URL": (
+        "environment": "production",
+        "debug": False,
+        "jwt_secret_key": "sufficiently-long-random-production-key-value",
+        "cookie_secure": True,
+        "app_base_url": "https://classswap.example",
+        "smtp_host": "smtp.example",
+        "totp_encryption_key": Fernet.generate_key().decode("ascii"),
+        "allowed_hosts": "classswap.example",
+        "database_url": (
             "postgresql+psycopg://app:password@database:5432/classswap?sslmode=require"
         ),
     }
-    config.update(overrides)
+
+    aliases = {
+        "ENV": "environment",
+        "DEBUG": "debug",
+        "JWT_SECRET_KEY": "jwt_secret_key",
+        "COOKIE_SECURE": "cookie_secure",
+        "APP_BASE_URL": "app_base_url",
+        "SMTP_HOST": "smtp_host",
+        "TOTP_ENCRYPTION_KEY": "totp_encryption_key",
+        "ALLOWED_HOSTS": "allowed_hosts",
+        "DATABASE_URL": "database_url",
+        "LOG_LEVEL": "log_level",
+        "CORS_ALLOWED_ORIGINS": "cors_allowed_origins",
+        "AUTH_COOKIE_NAME": "auth_cookie_name",
+    }
+
+    for key, value in overrides.items():
+        config[aliases.get(key, key.lower())] = value
+
     return Settings(**config)
 
 
-def test_security_headers_and_csp_nonce_are_present() -> None:
+def test_api_security_headers_and_csp_are_present() -> None:
     with TestClient(app, base_url="https://testserver") as client:
-        response = client.get("/login")
+        response = client.get("/health")
 
     assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
     csp = response.headers["content-security-policy"]
     assert "default-src 'self'" in csp
-    script_policy = next(part for part in csp.split(";") if part.strip().startswith("script-src"))
-    style_policy = next(part for part in csp.split(";") if part.strip().startswith("style-src"))
-    assert "'nonce-" in script_policy
-    assert "'nonce-" in style_policy
+    assert "script-src 'self'" in csp
+    assert "style-src 'self'" in csp
     assert "'unsafe-inline'" not in csp
     assert "'unsafe-eval'" not in csp
+    assert "object-src 'none'" in csp
+    assert "base-uri 'self'" in csp
+    assert "frame-ancestors 'none'" in csp
+
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
-    assert response.headers["permissions-policy"] == "camera=(), microphone=(), geolocation=()"
+    assert response.headers["permissions-policy"] == (
+        "camera=(), microphone=(), geolocation=()"
+    )
     assert response.headers["cross-origin-opener-policy"] == "same-origin"
-    assert "nonce=" in response.text
-    assert "integrity=\"sha384-" in response.text
-    assert "fonts.googleapis.com" not in response.text
-    assert "onclick=" not in response.text
-
-
-def test_templates_use_nonce_styles_without_inline_style_attributes() -> None:
-    templates_dir = Path(__file__).resolve().parents[2] / "frontend" / "templates"
-    template_files = list(templates_dir.rglob("*.html"))
-    assert template_files
-
-    for template in template_files:
-        content = template.read_text(encoding="utf-8")
-        assert re.search(r"\sstyle\s*=", content, re.IGNORECASE) is None, template.name
-        assert re.search(r"<style(?![^>]*\bnonce=)", content, re.IGNORECASE) is None, template.name
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers.get("x-request-id")
+    assert "server" not in response.headers
 
 
 def test_authenticated_responses_are_not_cached() -> None:
@@ -75,10 +85,13 @@ def test_authenticated_responses_are_not_cached() -> None:
 
 def test_production_responses_include_hsts(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "environment", "production")
+
     with TestClient(app, base_url="https://testserver") as client:
         response = client.get("/health")
 
-    assert response.headers["strict-transport-security"] == "max-age=31536000; includeSubDomains"
+    assert response.headers["strict-transport-security"] == (
+        "max-age=31536000; includeSubDomains"
+    )
 
 
 def test_unknown_cors_origin_is_rejected() -> None:
@@ -97,7 +110,10 @@ def test_unknown_cors_origin_is_rejected() -> None:
 
 def test_untrusted_host_is_rejected() -> None:
     with TestClient(app, base_url="https://testserver") as client:
-        response = client.get("/health", headers={"Host": "attacker.example"})
+        response = client.get(
+            "/health",
+            headers={"Host": "attacker.example"},
+        )
 
     assert response.status_code == 400
 
@@ -105,10 +121,13 @@ def test_untrusted_host_is_rejected() -> None:
 def test_production_settings_require_hardened_transport_and_database() -> None:
     with pytest.raises(ValueError, match="PostgreSQL"):
         _production_settings(DATABASE_URL="sqlite:///unsafe.db")
+
     with pytest.raises(ValueError, match="DEBUG=false"):
         _production_settings(DEBUG=True)
+
     with pytest.raises(ValueError, match="LOG_LEVEL"):
         _production_settings(LOG_LEVEL="DEBUG")
+
     with pytest.raises(ValueError, match="wildcard"):
         Settings(
             _env_file=None,
@@ -131,5 +150,6 @@ def test_production_database_requires_ssl_and_non_local_host() -> None:
         _production_settings(
             DATABASE_URL="postgresql+psycopg://app:password@database/classswap"
         )
+
     with pytest.raises(ValueError, match="ALLOWED_HOSTS"):
         _production_settings(ALLOWED_HOSTS="localhost,127.0.0.1")

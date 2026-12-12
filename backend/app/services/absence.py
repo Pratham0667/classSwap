@@ -137,8 +137,8 @@ def mark_absence(
     reason: str,
 ) -> list[Absence]:
 
-    # Check faculty eligibility.
-    if not faculty.teaches:
+    # Check faculty eligibility. Dean is read-only and students are not teachers.
+    if faculty.role not in {"faculty", "hod", "super_admin"} or not faculty.teaches:
         raise AbsenceSelectionError(
             "This account is not eligible to mark teaching absences."
         )

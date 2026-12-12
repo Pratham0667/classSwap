@@ -157,6 +157,13 @@ def _month_bounds(target: date) -> tuple[date, date]:
     return first, following_month
 
 
+def _get_absent_faculty_department(session: Session, absence_id: int) -> str:
+    """Get the department of the faculty member who is absent."""
+    absence = get_absence(session, absence_id)
+    faculty = session.get(User, absence.faculty_id)
+    return faculty.department
+
+
 def suggest_candidates(session: Session, absence_id: int) -> list[Suggestion]:
     absence = get_absence(session, absence_id)
     timetable = session.get(Timetable, absence.timetable_id)
@@ -167,10 +174,17 @@ def suggest_candidates(session: Session, absence_id: int) -> list[Suggestion]:
     if subject is None or section is None:
         raise ValueError("The absence timetable class is incomplete.")
 
+    # --- ELIGIBILITY FILTER ---
+    # 1. Must be teaching faculty
+    # 2. Must not be the absent faculty member
+    # 3. MUST belong to the absent faculty member's department (hard filter)
+    absent_department = _get_absent_faculty_department(session, absence_id)
+
     candidates = list(session.scalars(
         select(User).where(
             User.teaches.is_(True),
             User.id != absence.faculty_id,
+            User.department == absent_department,
         )
     ))
     if not candidates:
@@ -261,7 +275,6 @@ def suggest_candidates(session: Session, absence_id: int) -> list[Suggestion]:
         busy_periods[faculty_id].add(period)
 
     max_period = 4 if day_number == 5 else settings.max_period
-    highest_monthly_count = max((monthly_counts.get(candidate.id, 0) for candidate in eligible), default=0)
     features = []
     for candidate in eligible:
         candidate_subjects = qualifications_by_faculty[candidate.id]
@@ -282,9 +295,47 @@ def suggest_candidates(session: Session, absence_id: int) -> list[Suggestion]:
                 busy_periods[candidate.id],
                 settings.break_periods,
             ),
-            fairness=fairness_score(count, highest_monthly_count),
+            fairness=fairness_score(count, count),
             same_semester=1.0 if candidate.id in same_semester_ids else 0.0,
-            same_department=1.0 if candidate.department == subject.department else 0.0,
+            same_department=1.0 if candidate.department == absent_department else 0.0,
             monthly_substitutions=count,
         ))
-    return rank_candidates(features)[:3]
+
+    # --- RANK by lowest monthly accepted substitutions ---
+    # Tie-break: email alphabetically, then faculty ID
+    # We sort by (monthly_substitutions, email, faculty_id) ascending
+    features.sort(key=lambda f: (f.monthly_substitutions, f.email, f.faculty_id))
+
+    # Return ALL eligible candidates in ranked order (not just top 3)
+    suggestions = []
+    for candidate in features:
+        # Build reason using subject_match only as informational text.
+        # Subject matching does NOT influence eligibility or ranking.
+        if candidate.subject_match == 1:
+            subject_reason = "teaches the same subject"
+        elif candidate.subject_match == 0.5:
+            subject_reason = "teaches a related subject in this department"
+        else:
+            subject_reason = "no subject match"
+
+        if candidate.adjacent_free == 1:
+            load_reason = "no back-to-back load"
+        elif candidate.adjacent_free == 0.5:
+            load_reason = "one adjacent period is busy"
+        else:
+            load_reason = "both adjacent periods are busy"
+
+        reason = "Free this period; %s; %s; %d substitution(s) this month." % (
+            subject_reason,
+            load_reason,
+            candidate.monthly_substitutions,
+        )
+        suggestions.append(Suggestion(
+            faculty_id=candidate.faculty_id,
+            name=candidate.name,
+            email=candidate.email,
+            score=candidate.monthly_substitutions,  # score = monthly count for display/ranking
+            reason=reason,
+        ))
+
+    return suggestions

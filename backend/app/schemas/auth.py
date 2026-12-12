@@ -49,3 +49,5 @@ class UserRead(BaseModel):
     role: str
     department: str
     teaches: bool
+    section_id: int | None = None
+    must_change_password: bool = False

@@ -1,3 +1,4 @@
+
 from datetime import date, datetime
 
 from sqlalchemy import (
@@ -23,7 +24,10 @@ from backend.app.database import Base
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (
-        CheckConstraint("role IN ('faculty', 'hod', 'super_admin')", name="ck_users_role"),
+        CheckConstraint(
+            "role IN ('faculty', 'hod', 'super_admin', 'dean', 'student')",
+            name="ck_users_role",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -32,14 +36,22 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(20), nullable=False, default="faculty")
     department: Mapped[str] = mapped_column(String(120), nullable=False)
-    teaches: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    teaches: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    section_id: Mapped[int | None] = mapped_column(
+        ForeignKey("sections.id", ondelete="SET NULL"),
+        index=True,
+    )
     must_change_password: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,
         default=False,
         server_default=text("false"),
     )
-    token_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    token_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
     totp_secret_encrypted: Mapped[str | None] = mapped_column(String(255))
     totp_pending_secret_encrypted: Mapped[str | None] = mapped_column(String(255))
     totp_enabled: Mapped[bool] = mapped_column(
@@ -61,16 +73,22 @@ class LoginAttempt(Base):
     key_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     failures: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
 
 class PasswordResetToken(Base):
     __tablename__ = "password_reset_tokens"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -82,18 +100,28 @@ class TotpBackupCode(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
     code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
 
 
 class Subject(Base):
     __tablename__ = "subjects"
     __table_args__ = (
-        CheckConstraint("kind IN ('theory', 'lab')", name="ck_subjects_kind"),
+        CheckConstraint(
+            "kind IN ('theory', 'lab', 'project')",
+            name="ck_subjects_kind",
+        ),
+        UniqueConstraint(
+            "name",
+            "department",
+            name="uq_subjects_name_department",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(150), nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
     department: Mapped[str] = mapped_column(String(120), nullable=False)
     kind: Mapped[str] = mapped_column(String(10), nullable=False)
 
@@ -101,8 +129,12 @@ class Subject(Base):
 class FacultySubject(Base):
     __tablename__ = "faculty_subjects"
 
-    faculty_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
-    subject_id: Mapped[int] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"), primary_key=True)
+    faculty_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    subject_id: Mapped[int] = mapped_column(
+        ForeignKey("subjects.id", ondelete="CASCADE"), primary_key=True
+    )
 
 
 class Section(Base):
@@ -117,14 +149,25 @@ class Section(Base):
 class FacultyAllocation(Base):
     __tablename__ = "faculty_allocations"
     __table_args__ = (
-        UniqueConstraint("faculty_id", "subject_id", "section_id", name="uq_faculty_allocation"),
+        UniqueConstraint(
+            "faculty_id",
+            "subject_id",
+            "section_id",
+            name="uq_faculty_allocation",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    faculty_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    subject_id: Mapped[int] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False)
+    faculty_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    subject_id: Mapped[int] = mapped_column(
+        ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False
+    )
     semester: Mapped[int] = mapped_column(SmallInteger, nullable=False)
-    section_id: Mapped[int] = mapped_column(ForeignKey("sections.id", ondelete="CASCADE"), nullable=False)
+    section_id: Mapped[int] = mapped_column(
+        ForeignKey("sections.id", ondelete="CASCADE"), nullable=False
+    )
 
 
 class Room(Base):
@@ -143,15 +186,26 @@ class Room(Base):
 class Timetable(Base):
     __tablename__ = "timetable"
     __table_args__ = (
-        UniqueConstraint("faculty_id", "day_of_week", "period_no", name="uq_timetable_faculty_slot"),
-        UniqueConstraint("room_id", "day_of_week", "period_no", name="uq_timetable_room_slot"),
-        UniqueConstraint("section_id", "day_of_week", "period_no", name="uq_timetable_section_slot"),
+        UniqueConstraint(
+            "faculty_id", "day_of_week", "period_no",
+            name="uq_timetable_faculty_slot",
+        ),
+        UniqueConstraint(
+            "room_id", "day_of_week", "period_no",
+            name="uq_timetable_room_slot",
+        ),
+        UniqueConstraint(
+            "section_id", "day_of_week", "period_no",
+            name="uq_timetable_section_slot",
+        ),
         CheckConstraint("day_of_week BETWEEN 0 AND 5", name="ck_timetable_day"),
         CheckConstraint("period_no BETWEEN 1 AND 7", name="ck_timetable_period"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    section_id: Mapped[int] = mapped_column(ForeignKey("sections.id", ondelete="CASCADE"), nullable=False)
+    section_id: Mapped[int] = mapped_column(
+        ForeignKey("sections.id", ondelete="CASCADE"), nullable=False
+    )
     subject_id: Mapped[int] = mapped_column(ForeignKey("subjects.id"), nullable=False)
     faculty_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id"), nullable=False)
@@ -162,7 +216,10 @@ class Timetable(Base):
 class Absence(Base):
     __tablename__ = "absences"
     __table_args__ = (
-        UniqueConstraint("faculty_id", "date", "period_no", name="uq_absence_faculty_date_period"),
+        UniqueConstraint(
+            "faculty_id", "date", "period_no",
+            name="uq_absence_faculty_date_period",
+        ),
         CheckConstraint("period_no BETWEEN 1 AND 7", name="ck_absences_period"),
     )
 
@@ -194,20 +251,26 @@ class Substitution(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    absence_id: Mapped[int] = mapped_column(ForeignKey("absences.id", ondelete="CASCADE"), nullable=False)
+    absence_id: Mapped[int] = mapped_column(
+        ForeignKey("absences.id", ondelete="CASCADE"), nullable=False
+    )
     substitute_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id"), nullable=False)
     date: Mapped[date] = mapped_column(Date, nullable=False)
     period_no: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     status: Mapped[str] = mapped_column(String(10), nullable=False, default="pending")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
     responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Leave(Base):
     __tablename__ = "leaves"
 
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
     date: Mapped[date] = mapped_column(Date, primary_key=True)
 
 
@@ -230,6 +293,8 @@ class AuditLog(Base):
     acting_as: Mapped[str] = mapped_column(String(20), nullable=False)
     action: Mapped[str] = mapped_column(String(100), nullable=False)
     target: Mapped[str] = mapped_column(Text, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
     previous_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     entry_hash: Mapped[str] = mapped_column(String(64), nullable=False)

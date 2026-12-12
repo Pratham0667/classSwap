@@ -3,13 +3,13 @@ import secrets
 
 from cryptography.fernet import InvalidToken
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from backend.app.config import settings
 from backend.app.core.audit import append_audit
-from backend.app.core.csrf import require_csrf
+from backend.app.core.csrf import attach_csrf_cookie, require_csrf
 from backend.app.core.dependencies import get_current_user, require_roles, verify_admin_mfa_code
 from backend.app.core.security import (
     ADMIN_MFA_COOKIE_NAME,
@@ -58,8 +58,13 @@ from backend.app.services.auth import (
 from backend.app.services.email import dispatch_password_reset_email
 
 
-router = APIRouter(dependencies=[Depends(require_csrf)])
+router = APIRouter(dependencies=[Depends(require_csrf)], tags=["Authentication"])
 security_logger = logging.getLogger("app.security")
+
+
+@router.get("/auth/csrf", openapi_extra={"x-auth-policy": "public"})
+def read_csrf_token(response: Response) -> dict[str, str]:
+    return {"csrf_token": attach_csrf_cookie(response)}
 
 
 @router.post(
@@ -102,22 +107,15 @@ def login(
     "/auth/logout",
     status_code=status.HTTP_204_NO_CONTENT,
     response_model=None,
-    responses={303: {"description": "Browser logout redirects to sign-in."}},
 )
 def logout(
-    request: Request,
     response: Response,
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_db),
-) -> RedirectResponse | None:
+) -> None:
     current_user.token_version += 1
     append_audit(session, current_user, "auth.logout", "user:%d" % current_user.id)
     session.commit()
-    if "text/html" in request.headers.get("accept", "").lower():
-        redirect = RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
-        redirect.delete_cookie(settings.auth_cookie_name, path="/")
-        redirect.delete_cookie(ADMIN_MFA_COOKIE_NAME, path="/")
-        return redirect
     response.delete_cookie(settings.auth_cookie_name, path="/")
     response.delete_cookie(ADMIN_MFA_COOKIE_NAME, path="/")
 
@@ -183,6 +181,16 @@ def confirm_password_reset(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="This password reset link is invalid or has expired.",
         )
+
+
+@router.get("/auth/totp/status")
+def read_totp_status(
+    current_user: User = Depends(require_roles("hod", "super_admin", "dean")),
+) -> dict[str, bool]:
+    return {
+        "enabled": current_user.totp_enabled,
+        "required": current_user.role in {"hod", "super_admin"},
+    }
 
 
 @router.post("/auth/totp/setup")
@@ -326,6 +334,8 @@ def export_current_user_data(
             "department": user.department,
             "role": user.role,
             "teaches": user.teaches,
+            "section_id": user.section_id,
+            "must_change_password": user.must_change_password,
         },
         "timetable": [
             {
