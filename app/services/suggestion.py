@@ -159,6 +159,11 @@ def _month_bounds(target: date) -> tuple[date, date]:
 
 def suggest_candidates(session: Session, absence_id: int) -> list[Suggestion]:
     absence = get_absence(session, absence_id)
+    if session.scalar(select(Substitution.id).where(
+        Substitution.absence_id == absence.id,
+        Substitution.status.in_(("pending", "accepted", "approved")),
+    ).limit(1)):
+        return []
     timetable = session.get(Timetable, absence.timetable_id)
     if timetable is None:
         raise ValueError("The absence is not linked to a timetable class.")
@@ -196,7 +201,7 @@ def suggest_candidates(session: Session, absence_id: int) -> list[Suggestion]:
             Substitution.substitute_id.in_(candidate_ids),
             Substitution.date == absence.date,
             Substitution.period_no == absence.period_no,
-            Substitution.status.in_(("pending", "accepted")),
+            Substitution.status.in_(("pending", "accepted", "approved")),
         )
     ))
     prior_candidates = set(session.scalars(
@@ -238,7 +243,7 @@ def suggest_candidates(session: Session, absence_id: int) -> list[Suggestion]:
             select(Substitution.substitute_id, func.count(Substitution.id))
             .where(
                 Substitution.substitute_id.in_(eligible_ids),
-                Substitution.status == "accepted",
+                Substitution.status.in_(("accepted", "approved")),
                 Substitution.date >= first_day,
                 Substitution.date < following_month,
             )
@@ -254,7 +259,7 @@ def suggest_candidates(session: Session, absence_id: int) -> list[Suggestion]:
         select(Substitution.substitute_id, Substitution.period_no).where(
             Substitution.substitute_id.in_(eligible_ids),
             Substitution.date == absence.date,
-            Substitution.status.in_(("pending", "accepted")),
+            Substitution.status.in_(("pending", "accepted", "approved")),
         )
     )
     for faculty_id, period in neighbor_substitutions:

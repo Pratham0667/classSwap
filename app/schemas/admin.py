@@ -46,3 +46,17 @@ class LeaveRead(BaseModel):
     user_id: int
     date: date
     absences_created: int = 0
+
+
+class LeaveRequestCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    date: date
+    reason: str = Field(min_length=1, max_length=255)
+
+
+class LeaveRequestDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decision: str = Field(pattern="^(approved|rejected)$")
+    reason: str | None = Field(default=None, max_length=255)

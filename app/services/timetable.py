@@ -24,6 +24,15 @@ CSV_COLUMNS = ("section", "day", "period", "subject", "faculty_email", "room")
 DAY_NUMBERS = {"Mon": 0, "Tue": 1, "Wed": 2, "Thu": 3, "Fri": 4, "Sat": 5}
 DAY_NAMES = tuple(DAY_NUMBERS)
 PERIODS_PER_DAY = {day: (4 if day == "Sat" else 7) for day in DAY_NAMES}
+PERIOD_TIMES = {
+    1: ("09:00", "09:50"),
+    2: ("09:50", "10:40"),
+    3: ("11:00", "11:50"),
+    4: ("11:50", "12:40"),
+    5: ("13:20", "14:10"),
+    6: ("14:10", "15:00"),
+    7: ("15:10", "16:00"),
+}
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024
 MAX_IMPORT_ROWS = 5000
 CSV_FIELD_LENGTHS = {

@@ -2,21 +2,28 @@ import hmac
 from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request, status
+from app.config import settings
 
 
-CSRF_COOKIE_NAME = "__Host-classswap_csrf"
+CSRF_COOKIE_NAME = (
+    "__Host-classswap_csrf"
+    if settings.environment == "production"
+    else "classswap_csrf"
+)
 
 
 def _same_origin(candidate: str, request: Request) -> bool:
     try:
         parsed = urlsplit(candidate)
-        expected = urlsplit(str(request.base_url))
-        return (
-            parsed.scheme == expected.scheme
-            and parsed.netloc == expected.netloc
-            and parsed.username is None
-            and parsed.password is None
-        )
+        if parsed.username is not None or parsed.password is not None:
+            return False
+        if parsed.path not in {"", "/"} or parsed.query or parsed.fragment:
+            return False
+        candidate_origin = f"{parsed.scheme}://{parsed.netloc}"
+        allowed_origins = {origin.rstrip("/") for origin in settings.cors_origin_list}
+        allowed_origins.add(settings.app_base_url.rstrip("/"))
+        allowed_origins.add(str(request.base_url).rstrip("/"))
+        return candidate_origin in allowed_origins
     except ValueError:
         return False
 

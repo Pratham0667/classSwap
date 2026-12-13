@@ -27,6 +27,8 @@ from app.routes.dashboard import router as dashboard_router
 from app.routes.pages import router as pages_router
 from app.routes.timetable import router as timetable_router
 from app.routes.substitution import router as substitution_router
+from app.routes.integration import router as integration_router
+from app.routes.leave_requests import router as leave_requests_router
 
 configure_logging(settings.log_level)
 
@@ -45,7 +47,9 @@ app = FastAPI(
 app.add_middleware(RequestBodyLimitMiddleware)
 app.add_middleware(
     TrustedHostMiddleware,
-    allowed_hosts=settings.allowed_host_list or ["localhost", "127.0.0.1", "testserver"],
+    allowed_hosts=(settings.allowed_host_list + ["testserver"])
+    if settings.environment != "production"
+    else settings.allowed_host_list,
 )
 app.add_middleware(
     CORSMiddleware,
@@ -66,6 +70,8 @@ app.include_router(timetable_router)
 app.include_router(absence_router)
 app.include_router(admin_router)
 app.include_router(substitution_router)
+app.include_router(integration_router)
+app.include_router(leave_requests_router)
 
 for route in app.routes:
     if isinstance(route, Mount) or getattr(route, "name", None) in {

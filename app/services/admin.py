@@ -162,7 +162,7 @@ def replace_admin_chain(
     return _run_transaction(session, replace)
 
 
-def create_whole_day_leave(
+def _record_whole_day_leave(
     session: Session,
     faculty: User,
     leave_date: date,
@@ -176,41 +176,51 @@ def create_whole_day_leave(
     if not normalized_reason:
         raise AdminConflict("Please provide a reason for the leave.")
 
-    def create() -> tuple[Leave, int]:
-        existing_leave = session.get(Leave, (faculty.id, leave_date))
-        if existing_leave is not None:
-            raise AdminConflict("Whole-day leave is already recorded for this date.")
-        scheduled = list(session.scalars(
-            select(Timetable).where(
-                Timetable.faculty_id == faculty.id,
-                Timetable.day_of_week == leave_date.weekday(),
-            )
-        ))
-        existing_absences = set(session.scalars(
-            select(Absence.period_no).where(
-                Absence.faculty_id == faculty.id,
-                Absence.date == leave_date,
-            )
-        ))
-        if existing_absences:
-            raise AdminConflict("An absence is already recorded for this date.")
+    existing_leave = session.get(Leave, (faculty.id, leave_date))
+    if existing_leave is not None:
+        raise AdminConflict("Whole-day leave is already recorded for this date.")
+    scheduled = list(session.scalars(
+        select(Timetable).where(
+            Timetable.faculty_id == faculty.id,
+            Timetable.day_of_week == leave_date.weekday(),
+        )
+    ))
+    existing_absences = set(session.scalars(
+        select(Absence.period_no).where(
+            Absence.faculty_id == faculty.id,
+            Absence.date == leave_date,
+        )
+    ))
+    if existing_absences:
+        raise AdminConflict("An absence is already recorded for this date.")
 
-        leave = Leave(user_id=faculty.id, date=leave_date)
-        session.add(leave)
-        session.flush()
-        for scheduled_class in scheduled:
-            session.add(Absence(
-                timetable_id=scheduled_class.id,
-                faculty_id=faculty.id,
-                date=leave_date,
-                period_no=scheduled_class.period_no,
-                reason=normalized_reason,
-            ))
-        _audit(session, faculty, "leave.created", "user:%d on %s" % (faculty.id, leave_date))
-        session.flush()
-        return leave, len(scheduled)
+    leave = Leave(user_id=faculty.id, date=leave_date)
+    session.add(leave)
+    session.flush()
+    for scheduled_class in scheduled:
+        session.add(Absence(
+            timetable_id=scheduled_class.id,
+            faculty_id=faculty.id,
+            date=leave_date,
+            period_no=scheduled_class.period_no,
+            reason=normalized_reason,
+        ))
+    _audit(session, faculty, "leave.created", "user:%d on %s" % (faculty.id, leave_date))
+    session.flush()
+    return leave, len(scheduled)
 
-    leave, absence_count = _run_transaction(session, create)
+
+def create_whole_day_leave(
+    session: Session,
+    faculty: User,
+    leave_date: date,
+    reason: str,
+) -> tuple[Leave, int]:
+    leave, absence_count = _run_transaction(
+        session,
+        lambda: _record_whole_day_leave(session, faculty, leave_date, reason),
+    )
+
     if faculty.role == "hod":
         for absence in session.scalars(
             select(Absence).where(

@@ -1,0 +1,34 @@
+﻿user_id,name,email,role,department,teaches,section_id
+U001,Dr. Vikram Rao,dean@classswap.demo,dean,Administration,false,
+U002,Dr. Aditi Rao,aditi.rao@classswap.demo,hod,Computer Science and Design,false,
+U003,Dr. Kavya Menon,kavya.menon@classswap.demo,hod,Artificial Intelligence,false,
+U004,Rohan Bhat,rohan.bhat@gmail.com,faculty,Computer Science and Design,true,
+U005,Nisha Pai,nisha.pai@gmail.com,faculty,Computer Science and Design,true,
+U006,Aditya Kulkarni,aditya.kulkarni@gmail.com,faculty,Computer Science and Design,true,
+U007,Sneha Kamath,sneha.kamath@gmail.com,faculty,Computer Science and Design,true,
+U008,Varun Hegde,varun.hegde@gmail.com,faculty,Computer Science and Design,true,
+U009,Ishan Shetty,ishan.shetty@gmail.com,faculty,Artificial Intelligence,true,
+U010,Priya Menon,priya.menon@gmail.com,faculty,Artificial Intelligence,true,
+U011,Karthik Rao,karthik.rao@gmail.com,faculty,Artificial Intelligence,true,
+U012,Ananya Pai,ananya.pai@gmail.com,faculty,Artificial Intelligence,true,
+U013,Rahul Shenoy,rahul.shenoy@gmail.com,faculty,Artificial Intelligence,true,
+U014,CSD Student 01,csd.student01@classswap.demo,student,Computer Science and Design,false,SEC-CSD-5A
+U015,CSD Student 02,csd.student02@classswap.demo,student,Computer Science and Design,false,SEC-CSD-5A
+U016,CSD Student 03,csd.student03@classswap.demo,student,Computer Science and Design,false,SEC-CSD-5A
+U017,CSD Student 04,csd.student04@classswap.demo,student,Computer Science and Design,false,SEC-CSD-5A
+U018,CSD Student 05,csd.student05@classswap.demo,student,Computer Science and Design,false,SEC-CSD-5A
+U019,CSD Student 06,csd.student06@classswap.demo,student,Computer Science and Design,false,SEC-CSD-5A
+U020,CSD Student 07,csd.student07@classswap.demo,student,Computer Science and Design,false,SEC-CSD-5A
+U021,CSD Student 08,csd.student08@classswap.demo,student,Computer Science and Design,false,SEC-CSD-5A
+U022,CSD Student 09,csd.student09@classswap.demo,student,Computer Science and Design,false,SEC-CSD-5A
+U023,CSD Student 10,csd.student10@classswap.demo,student,Computer Science and Design,false,SEC-CSD-5A
+U024,AIML Student 01,aiml.student01@classswap.demo,student,Artificial Intelligence,false,SEC-AIML-5A
+U025,AIML Student 02,aiml.student02@classswap.demo,student,Artificial Intelligence,false,SEC-AIML-5A
+U026,AIML Student 03,aiml.student03@classswap.demo,student,Artificial Intelligence,false,SEC-AIML-5A
+U027,AIML Student 04,aiml.student04@classswap.demo,student,Artificial Intelligence,false,SEC-AIML-5A
+U028,AIML Student 05,aiml.student05@classswap.demo,student,Artificial Intelligence,false,SEC-AIML-5A
+U029,AIML Student 06,aiml.student06@classswap.demo,student,Artificial Intelligence,false,SEC-AIML-5A
+U030,AIML Student 07,aiml.student07@classswap.demo,student,Artificial Intelligence,false,SEC-AIML-5A
+U031,AIML Student 08,aiml.student08@classswap.demo,student,Artificial Intelligence,false,SEC-AIML-5A
+U032,AIML Student 09,aiml.student09@classswap.demo,student,Artificial Intelligence,false,SEC-AIML-5A
+U033,AIML Student 10,aiml.student10@classswap.demo,student,Artificial Intelligence,false,SEC-AIML-5A

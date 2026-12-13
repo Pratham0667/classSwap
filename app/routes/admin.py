@@ -147,7 +147,7 @@ def update_admin_chain(
 @router.post("/leaves", response_model=LeaveRead)
 def create_leave(
     payload: LeaveCreate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("super_admin")),
     session: Session = Depends(get_db),
 ) -> LeaveRead:
     try:
@@ -169,7 +169,7 @@ def create_leave(
 @router.delete("/leaves/{leave_date}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_leave(
     leave_date: date,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("super_admin")),
     session: Session = Depends(get_db),
 ) -> None:
     try:

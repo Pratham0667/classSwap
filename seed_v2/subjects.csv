@@ -1,0 +1,19 @@
+﻿subject_id,department_id,course_code,subject_name,kind
+SUB-CSD-BCS501,D01,BCS501,Software Engineering & Project Management,theory
+SUB-CSD-BCS502,D01,BCS502,Computer Networks,theory
+SUB-CSD-BCS503,D01,BCS503,Theory of Computation,theory
+SUB-CSD-BCS515B,D01,BCS515B,Artificial Intelligence,theory
+SUB-CSD-BCGL504,D01,BCGL504,OO Design Pattern Lab,lab
+SUB-CSD-BCS502L,D01,BCS502L,Computer Networks Lab,lab
+SUB-CSD-BCG586,D01,BCG586,Mini Project,project
+SUB-CSD-BRMK557,D01,BRMK557,Research Methodology and IPR,theory
+SUB-CSD-BCS508,D01,BCS508,Environmental Studies and E-waste Management,theory
+SUB-AIML-BCS501,D02,BCS501,Software Engineering & Project Management,theory
+SUB-AIML-BCS502,D02,BCS502,Computer Networks,theory
+SUB-AIML-BCS503,D02,BCS503,Theory of Computation,theory
+SUB-AIML-BAI515A,D02,BAI515A,Computer Vision,theory
+SUB-AIML-BAIL504,D02,BAIL504,Data Visualization Lab,lab
+SUB-AIML-BCS502L,D02,BCS502L,Computer Networks Lab,lab
+SUB-AIML-BAI586,D02,BAI586,Mini Project,project
+SUB-AIML-BRMK557,D02,BRMK557,Research Methodology and IPR,theory
+SUB-AIML-BCS508,D02,BCS508,Environmental Studies and E-waste Management,theory

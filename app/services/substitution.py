@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import append_audit
 from app.core.authorization import can_request_substitution, can_respond_to_substitution
-from app.models import Absence, Room, Section, Subject, Substitution, Timetable, User
+from app.models import Absence, Notification, Room, Section, Subject, Substitution, Timetable, User
 from app.services.suggestion import Suggestion, suggest_candidates
 
 
@@ -28,6 +28,41 @@ MAX_PENDING_REQUESTS_PER_USER = 5
 
 
 Result = TypeVar("Result")
+
+
+def _notify_substitution_parties(
+    session: Session,
+    absence: Absence,
+    substitute_id: int,
+    *,
+    title: str,
+    message: str,
+    notify_requester: bool,
+    notify_substitute: bool,
+    notify_hod: bool = True,
+) -> None:
+    owner = session.get(User, absence.faculty_id)
+    candidate = session.get(User, substitute_id)
+    recipients: set[int] = set()
+    if notify_requester and owner is not None:
+        recipients.add(owner.id)
+    if notify_substitute and candidate is not None:
+        recipients.add(candidate.id)
+    if notify_hod and owner is not None:
+        recipients.update(session.scalars(
+            select(User.id).where(
+                User.role == "hod",
+                User.department == owner.department,
+            )
+        ))
+    for user_id in recipients:
+        session.add(Notification(
+            user_id=user_id,
+            title=title,
+            message=message,
+            type="substitution_request",
+            link="/inbox?status=all",
+        ))
 
 
 def _get_absence(session: Session, absence_id: int, lock: bool = False) -> Absence:
@@ -80,7 +115,7 @@ def _check_candidate_slot(
         Substitution.substitute_id == candidate_id,
         Substitution.date == absence.date,
         Substitution.period_no == absence.period_no,
-        Substitution.status.in_(("pending", "accepted")),
+        Substitution.status.in_(("pending", "accepted", "approved")),
     )
     if current_substitution_id is not None:
         active_statement = active_statement.where(Substitution.id != current_substitution_id)
@@ -102,7 +137,7 @@ def _create_request(
     already_covered = session.scalar(
         select(Substitution.id).where(
             Substitution.absence_id == absence_id,
-            Substitution.status.in_(("pending", "accepted")),
+            Substitution.status.in_(("pending", "accepted", "approved")),
         ).limit(1)
     )
     if already_covered:
@@ -125,6 +160,17 @@ def _create_request(
     )
     session.add(request)
     session.flush()
+    requester = session.get(User, absence.faculty_id)
+    substitute = session.get(User, substitute_id)
+    _notify_substitution_parties(
+        session,
+        absence,
+        substitute_id,
+        title="Substitution request sent",
+        message=f"{requester.name if requester else 'A faculty member'} requested {substitute.name if substitute else 'a substitute'} for {absence.date.isoformat()}, period {absence.period_no}.",
+        notify_requester=True,
+        notify_substitute=True,
+    )
     return request
 
 
@@ -232,6 +278,16 @@ def _transition(
         _check_candidate_slot(session, absence, actor_id, substitution.id)
     substitution.status = target_status
     substitution.responded_at = datetime.now(timezone.utc)
+    candidate = session.get(User, actor_id)
+    _notify_substitution_parties(
+        session,
+        absence,
+        substitution.substitute_id,
+        title=f"Substitution request {target_status}",
+        message=f"{candidate.name if candidate else 'The selected faculty'} {target_status} your request for {absence.date.isoformat()}, period {absence.period_no}.",
+        notify_requester=True,
+        notify_substitute=False,
+    )
     session.flush()
     actor = session.get(User, actor_id)
     if actor is not None:
@@ -318,7 +374,7 @@ def find_free_rooms(session: Session, absence_id: int) -> list[Room]:
     active_room_ids = select(Substitution.room_id).where(
         Substitution.date == absence.date,
         Substitution.period_no == absence.period_no,
-        Substitution.status.in_(("pending", "accepted")),
+        Substitution.status.in_(("pending", "accepted", "approved")),
     )
     return list(session.scalars(
         select(Room).where(

@@ -23,7 +23,7 @@ from app.database import Base
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (
-        CheckConstraint("role IN ('faculty', 'hod', 'super_admin')", name="ck_users_role"),
+        CheckConstraint("role IN ('faculty', 'hod', 'dean', 'student', 'super_admin')", name="ck_users_role"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -178,7 +178,7 @@ class Substitution(Base):
     __tablename__ = "substitutions"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('pending', 'accepted', 'declined', 'expired')",
+            "status IN ('pending', 'accepted', 'approved', 'declined', 'rejected', 'expired')",
             name="ck_substitutions_status",
         ),
         CheckConstraint("period_no BETWEEN 1 AND 7", name="ck_substitutions_period"),
@@ -211,6 +211,36 @@ class Leave(Base):
     date: Mapped[date] = mapped_column(Date, primary_key=True)
 
 
+class LeaveRequest(Base):
+    __tablename__ = "leave_requests"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending', 'approved', 'rejected', 'cancelled')",
+            name="ck_leave_requests_status",
+        ),
+        Index("ix_leave_requests_approver_status", "approver_id", "status", "created_at"),
+        Index("ix_leave_requests_requester_created", "requester_id", "created_at"),
+        Index(
+            "uq_leave_requests_pending_requester_date",
+            "requester_id",
+            "date",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+            sqlite_where=text("status = 'pending'"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    requester_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    approver_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    date: Mapped[date] = mapped_column(Date, nullable=False)
+    reason: Mapped[str] = mapped_column(String(255), nullable=False)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="pending")
+    decision_reason: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class AdminChain(Base):
     __tablename__ = "admin_chain"
 
@@ -233,3 +263,19 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     previous_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     entry_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    __table_args__ = (
+        Index("ix_notifications_user_created", "user_id", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    message: Mapped[str] = mapped_column(String(500), nullable=False)
+    type: Mapped[str] = mapped_column(String(40), nullable=False, default="general")
+    link: Mapped[str | None] = mapped_column(String(255))
+    is_read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
